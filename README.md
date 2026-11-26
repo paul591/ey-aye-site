@@ -1,6 +1,6 @@
 # Ey-aye — ey-aye.co.uk
 
-> The site is hosted on Wix, with the blog in Wix Blog. `main` and `wix` are the same thing since 26 November 2026; work on `main`. The old Cloudflare site is kept at the tag `cloudflare-final`.
+> The site is hosted on Wix, with the blog in Wix Blog. `main` and `wix` are the same thing since 26 November 2026; work on `main`. The old Cloudflare site is kept on the `cloudflare-final` branch.
 
 An [Astro](https://astro.build) site, server-rendered on Wix's hosting (`@wix/astro` with the Wix hosting adapter). Pages render on each request, so a post published in the Wix dashboard is live straight away, with no rebuild. Code changes go live when a build is released to Wix.
 
@@ -88,7 +88,7 @@ Pages are in `src/pages/`, one folder per page with an `index.astro`; the header
 - **The free guide** (`/guide`) has its own form, name and email, which posts to `src/pages/api/guide.ts`. It saves to the same **Enquiry** form with a message that starts "Guide request" and says `Mailing list: yes` or `Mailing list: no`. The page tells everyone Paul will follow up by email, so each request can have a personal follow-up; only the yeses go on a list for regular emails. It then sends them to `/guide/thanks`, where the download button is. The PDF and the cover picture are in `public/assets/guide/`. To replace the guide, swap the PDF for one with the same file name and release; if the page count or worksheets change, update the wording in `src/pages/guide/index.astro` and the page number in `thanks.astro`. Tick **Hide from search engines** for `/guide/thanks` in SEO Settings → Main Pages.
 - **Tagged-landing counts and `/stats`** aren't carried over: Wix Analytics in the dashboard shows traffic by source and campaign, and each enquiry keeps its tags in `tracking`.
 
-The rest of this section describes the old Cloudflare site (tag `cloudflare-final`).
+The rest of this section describes the old Cloudflare site (the `cloudflare-final` branch).
 
 
 - **Tagged landings.** A visit that arrives from another site with `utm_*` tags, `fbclid` or `gclid` is counted in the D1 database `ey-aye-site` (page, tags, referring site, country). No cookies, no IP address, nothing in the browser.
