@@ -5,8 +5,9 @@
 // dashboard it appears under Forms & Submissions with a message that starts "Guide request", and
 // creates or updates a contact, so a guide request and a real enquiry are easy to tell apart.
 //
-// The message also records whether they ticked the box asking for emails. Only email the people
-// whose message says "Emails: yes".
+// The page tells everyone Paul will follow up by email, so every request can have a personal
+// follow-up. The message also records whether they ticked the box for the regular emails: only
+// add the people whose message says "Mailing list: yes" to a list.
 import type { APIRoute } from 'astro';
 import { submissions } from '@wix/forms';
 
@@ -59,7 +60,7 @@ export const POST: APIRoute = async ({ request }) => {
   const values: Record<string, string> = {
     name,
     email,
-    message: `Guide request: ${GUIDE}\nEmails: ${form.get('emails') === 'yes' ? 'yes' : 'no'}`,
+    message: `Guide request: ${GUIDE}\nMailing list: ${form.get('emails') === 'yes' ? 'yes' : 'no'}`,
     landing_page: clean(form.get('landing'), 200),
     tracking: tracking(form),
   };
