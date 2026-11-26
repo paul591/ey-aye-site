@@ -1,0 +1,23 @@
+---
+import Base from '../../layouts/Base.astro';
+
+// Where /api/guide sends someone once their details are saved. Not linked from anywhere else.
+const page = {
+  "title": "Your guide — Ey-aye",
+  "noindex": true,
+  "minimal": true
+};
+---
+<Base {...page}>
+<section class="wrap hero">
+  <div class="hero-copy">
+    <h1>Aye, here it is.</h1>
+    <p class="lead">Your copy of <em>Is your business ready for AI?</em> Get the kettle on, then start with the readiness check on page 13. It's best printed, and best done with whoever actually does the admin.</p>
+    <div class="hero-actions">
+      <a href="/assets/guide/ey-aye-is-your-business-ready-for-ai.pdf" class="btn btn-rapeseed" download>Download the guide (PDF, 3 MB)</a>
+      <a href="/look-round" class="btn btn-outline">Or book a free look-round</a>
+    </div>
+    <p>Stuck on a worksheet, or want a second opinion on your score? Email <a href="mailto:paul@ey-aye.co.uk">paul@ey-aye.co.uk</a>. It reaches a person, not a bot.</p>
+  </div>
+</section>
+</Base>
