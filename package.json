@@ -5,14 +5,34 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro build && wrangler dev"
+    "preview": "wix preview",
+    "release": "wix release"
   },
   "dependencies": {
-    "@astrojs/markdown-satteri": "^0.4.7",
     "@astrojs/rss": "^4.0.19",
-    "astro": "^7.4.7"
+    "@wix/astro": "^3.0.0",
+    "@wix/astro-pages": "^3.0.0",
+    "@wix/auto_sdk_ecom_cart-v-2": "^1.0.237",
+    "@wix/blog": "^1.0.645",
+    "@wix/bookings": "^1.0.1782",
+    "@wix/crm": "^1.0.1700",
+    "@wix/data": "^1.0.544",
+    "@wix/essentials": "^1.0.6",
+    "@wix/forms": "^1.0.543",
+    "@wix/get-paid": "^1.0.651",
+    "@wix/inbox": "^1.0.116",
+    "@wix/media": "^1.0.333",
+    "@wix/members": "^1.0.541",
+    "@wix/redirects": "^1.0.133",
+    "@wix/sdk": "^1.21.5",
+    "@wix/seo": "^1.0.79",
+    "astro": "^7.4.7",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "@wix/astro-wix-hosting-adapter": "^3.0.0",
+    "@wix/cli": "^1.1.92",
     "wrangler": "^4.158.0"
   }
 }

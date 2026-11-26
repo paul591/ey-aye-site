@@ -1,0 +1,86 @@
+---
+import Base from '../../layouts/Base.astro';
+
+const page = {
+  "title": "Is your business ready for AI? Free guide — Ey-aye",
+  "description": "A free, plain-English AI readiness guide for small Yorkshire businesses. A scored check and four worksheets. Twenty minutes and a brew.",
+  "path": "/guide",
+  "og": [
+    ["og:title", "Is your business ready for AI? Free guide — Ey-aye"],
+    ["og:description", "A free, plain-English AI readiness guide for small Yorkshire businesses. A scored check and four worksheets. Twenty minutes and a brew."],
+    ["og:url", "https://ey-aye.co.uk/guide/"],
+    ["og:type", "website"]
+  ]
+};
+---
+<Base {...page}>
+<section class="wrap offer-hero-wrap">
+  <div class="offer-hero">
+    <div class="kicker">Free guide</div>
+    <h1>Is your business ready for AI<span class="stop">?</span></h1>
+    <p class="lead">Most AI goes wrong before anybody buys anything. This is the honest bit that comes first: a plain-English look at how your business actually runs, and whether AI would make it faster or just make the mess faster. Twenty minutes and a brew.</p>
+  </div>
+</section>
+
+<section class="wrap offer-page">
+  <div class="main">
+    <h2>What you'll get out of it</h2>
+    <ul>
+      <li>A score that tells you whether to build, try one thing, or tidy up first.</li>
+      <li>The one area that's holding you back, and what to do about it in the next 30 days.</li>
+      <li>A list of the jobs eating your time, and what they're costing you.</li>
+    </ul>
+    <p>What you won't get is a sales pitch. There's one page about us at the back, and we're upfront about it.</p>
+
+    <h2>What's inside</h2>
+    <ul>
+      <li><strong>Why AI goes wrong in small businesses.</strong> Six ways it quietly fails, and the three things underneath all of them.</li>
+      <li><strong>What "ready" actually looks like.</strong> Five areas that decide whether AI helps or hurts, plus the one question that comes before all of them.</li>
+      <li><strong>Before you buy anything.</strong> The honest order of things, and seven questions to ask anyone selling you AI. Including us.</li>
+    </ul>
+
+    <h2>Five worksheets to scribble on</h2>
+    <p>Print them and do them with whoever actually does the admin. Score what really happens on a busy Tuesday, not what's in the folder.</p>
+    <ul>
+      <li><strong>The readiness check.</strong> Twenty statements, five areas, one gate. Scored, so you get a number and a next step. 10 minutes.</li>
+      <li><strong>What's eating your time?</strong> Your time thieves, priced up. 10 minutes.</li>
+      <li><strong>The tool cupboard.</strong> What you pay for and what it can do. 15 minutes.</li>
+      <li><strong>Work backwards from one job.</strong> 5 minutes.</li>
+      <li><strong>The never-goes-in list.</strong> Your one-page rule sheet. 10 minutes.</li>
+    </ul>
+
+    <h2>Who it's for</h2>
+    <p>Owners and managers of small Yorkshire businesses: clinics, trades, shops, workshops, small manufacturers and professional services. One person or sixty. You don't need to know anything technical. You need to know how your week goes, and be straight with yourself about it.</p>
+    <p class="next-offer">Rather have someone look with you? <a href="/look-round">The look-round</a> is a free hour at your place.</p>
+  </div>
+
+  <aside class="aside" id="get">
+    <img class="cover" src="/assets/guide/cover.jpg" width="640" height="905" alt="The cover of the guide: Is your business ready for AI? The AI readiness guide for small businesses.">
+    <h2 id="get-the-guide">Get the guide</h2>
+    <div>25 pages, PDF, free. Tell us where it's going and it's yours straight away.</div>
+    <form class="form" action="/api/guide" method="POST" aria-labelledby="get-the-guide">
+      <input type="hidden" name="landing" value="/guide">
+      <input type="checkbox" name="botcheck" class="honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label>Your name<input type="text" name="name" autocomplete="name" required></label>
+      <label>Email<input type="email" name="email" autocomplete="email" required></label>
+      <label class="tick"><input type="checkbox" name="emails" value="yes"><span>Put me on the list too: the odd email with plain AI tips for local businesses. Stop whenever you like.</span></label>
+      <button type="submit" class="btn btn-rapeseed">Get the guide</button>
+    </form>
+    <div class="small">Paul will drop you an email afterwards to see how you got on. A person, not a sequence, and you can tell him to stop. The rest is in the <a href="/privacy">privacy policy</a>.</div>
+  </aside>
+</section>
+</Base>
+
+<style>
+  .aside h2 { font-size: 26px; }
+  .aside .cover { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--rule); }
+  .aside .form { flex: none; }
+  .aside .form .btn { align-self: stretch; }
+  .form label.tick { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; line-height: 1.4; cursor: pointer; }
+  .form label.tick input { flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 1px 0 0; accent-color: var(--teal); cursor: pointer; }
+  /* On a phone the form comes before the detail, with the cover kept small beside nothing else. */
+  @media (max-width: 900px) {
+    .aside { order: -1; flex-basis: 100%; }
+    .aside .cover { max-width: 160px; }
+  }
+</style>

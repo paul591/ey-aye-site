@@ -1,12 +1,12 @@
 // Keeps a visit's tracking tags (utm_*, fbclid, gclid) on internal links, and copies them
-// into the contact form, so an enquiry can be tied to the link that brought someone in.
+// into the contact form (or the guide form), so an enquiry can be tied to the link that brought someone in.
 // Uses nothing but the page address: no cookies, no browser storage.
 (function () {
   var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'gclid', 'msclkid'];
   var here = new URLSearchParams(location.search);
   var tags = KEYS.filter(function (k) { return here.get(k); }).map(function (k) { return [k, here.get(k)]; });
 
-  var form = document.querySelector('form[action="/api/enquiry"]');
+  var form = document.querySelector('form[action="/api/enquiry"], form[action="/api/guide"]');
   if (form) {
     var landing = form.querySelector('input[name="landing"]');
     if (landing) landing.value = here.get('lp') || location.pathname;

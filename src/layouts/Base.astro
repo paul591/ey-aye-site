@@ -1,14 +1,21 @@
 ---
-// Every page: head (title, description, canonical, social tags), header with nav, footer.
+// Every page: head, header with nav, footer.
+//
+// On Wix the title, description, canonical link and social tags come from Wix, not from here:
+//   - ordinary pages: Wix injects them from Dashboard > SEO & GEO > SEO Settings > Main Pages
+//   - blog posts: the post page fills the `seo-tags` slot from the post's own SEO settings
+// Writing them here as well would give every page two titles. The title, description and og props
+// are kept on each page as the wording to use in the dashboard, and are only rendered when a post
+// page passes `ownSeo` because Wix's SEO lookup didn't answer in time.
 import '../styles/style.css';
 
 export type Nav = 'what' | 'capabilities' | 'how-we-work' | 'work' | 'blog';
 
 interface Props {
-  /** Full <title>. */
-  title: string;
+  /** The page's title. On Wix it's set in the dashboard (see above); only rendered with `ownSeo`. */
+  title?: string;
   description?: string;
-  /** Path for the canonical link, e.g. `/blog/`. Omit for pages that shouldn't have one. */
+  /** Path for the canonical link, e.g. `/blog`. Omit for pages that shouldn't have one. */
   path?: string;
   /** Open Graph tags in order, as [property, content] pairs. */
   og?: [string, string][];
@@ -19,16 +26,27 @@ interface Props {
   current?: Nav;
   /** Header without nav, and no site script (the thanks page). */
   minimal?: boolean;
+  /** Render title, description, canonical and og here: only a post page's fallback sets this. */
+  ownSeo?: boolean;
 }
 
-const { title, description, path, og = [], jsonLd, noindex = false, current, minimal = false } = Astro.props;
+const { title, description, path, og = [], jsonLd, noindex = false, current, minimal = false, ownSeo = false } = Astro.props;
 const site = 'https://ey-aye.co.uk';
+// Signed-in clients see "Client Area"; everyone else "Client Login". Read from Wix's session cookie
+// (no API call), so it costs nothing on every page. The /clients/ page does the real check.
+let member = false;
+try {
+  member = Astro.cookies.get('wixSession')?.json()?.tokens?.refreshToken?.role === 'member';
+} catch {
+  member = false;
+}
+
 const nav: [Nav, string, string][] = [
   ['what', '/#what', 'What we do'],
-  ['capabilities', '/capabilities/', 'Capabilities'],
-  ['how-we-work', '/how-we-work/', 'How we work'],
-  ['work', '/work/', 'Projects'],
-  ['blog', '/blog/', 'Blog'],
+  ['capabilities', '/capabilities', 'Capabilities'],
+  ['how-we-work', '/how-we-work', 'How we work'],
+  ['work', '/work', 'Projects'],
+  ['blog', '/blog', 'Blog'],
 ];
 ---
 <!doctype html>
@@ -36,11 +54,16 @@ const nav: [Nav, string, string][] = [
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title>
-{description && <meta name="description" content={description}>}
+<slot name="seo-tags" />
+{ownSeo && (
+  <>
+    {title && <title>{title}</title>}
+    {description && <meta name="description" content={description}>}
+    {path && <link rel="canonical" href={site + path}>}
+    {og.map(([property, content]) => <meta property={property} content={content}>)}
+  </>
+)}
 {noindex && <meta name="robots" content="noindex">}
-{path && <link rel="canonical" href={site + path}>}
-{og.map(([property, content]) => <meta property={property} content={content}>)}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Straight answers — the Ey-aye blog" href="/rss.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -58,6 +81,7 @@ const nav: [Nav, string, string][] = [
       <label for="nav-toggle" class="nav-toggle-label" aria-label="Open menu"><span class="bars"></span>Menu</label>
       <nav class="site-nav" aria-label="Main">
         {nav.map(([key, href, label]) => <a href={href} class={key === current ? 'current' : undefined}>{label}</a>)}
+        <a href={member ? '/clients/' : '/api/auth/login?returnToUrl=/clients/'} class="nav-client" rel="nofollow"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>{member ? 'Client Area' : 'Client Login'}</a>
         <a href="/#book" class="btn btn-teal">Book a look-round</a>
       </nav>
     </>
@@ -78,28 +102,33 @@ const nav: [Nav, string, string][] = [
     <div class="footer-col">
       <h4>Site</h4>
       <a href="/#what">What we do</a>
-      <a href="/capabilities/">What we can build</a>
-      <a href="/how-we-work/">How we work</a>
-      <a href="/ai-lead/">Fractional AI lead</a>
-      <a href="/work/">Projects</a>
+      <a href="/capabilities">What we can build</a>
+      <a href="/how-we-work">How we work</a>
+      <a href="/ai-lead">Fractional AI lead</a>
+      <a href="/work">Projects</a>
       <a href="/#about">About</a>
-      <a href="/blog/">Straight answers</a>
+      <a href="/blog">Straight answers</a>
+      <a href="/guide">Free AI readiness guide</a>
       <a href="/#book">Book a look-round</a>
     </div>
     <div class="footer-col">
       <h4>Get in touch</h4>
       <a href="mailto:paul@ey-aye.co.uk">paul@ey-aye.co.uk</a>
       <span>Harrogate, North Yorkshire</span>
+      <div class="social" aria-label="Ey-aye on social media">
+        <a href="https://www.facebook.com/eyayeuk" rel="me noopener" target="_blank" aria-label="Ey-aye on Facebook"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg></a>
+        <a href="https://www.instagram.com/eyayeuk" rel="me noopener" target="_blank" aria-label="Ey-aye on Instagram"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="17.6" cy="6.4" r="1.2" fill="currentColor" stroke="none"/></svg></a>
+      </div>
+      <a href={member ? '/clients/' : '/api/auth/login?returnToUrl=/clients/'} rel="nofollow">{member ? 'Client Area' : 'Client Login'}</a>
       <h4 style="margin-top: 12px">The small print</h4>
-      <a href="/privacy/">Privacy policy</a>
-      <a href="/cookies/">Cookies</a>
-      <a href="/terms/">Terms</a>
-      <a href="/accessibility/">Accessibility</a>
+      <a href="/privacy">Privacy policy</a>
+      <a href="/cookies">Cookies</a>
+      <a href="/terms">Terms</a>
+      <a href="/accessibility">Accessibility</a>
     </div>
   </div>
   <div class="footer-bottom">
     <div>© {new Date().getFullYear()} Loftsoft, trading as Ey-aye. Harrogate, North Yorkshire.</div>
-    <div>ICO registration: [REFERENCE]</div>
   </div>
 </footer>
 

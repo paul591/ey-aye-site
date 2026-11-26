@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import PostCard from '../components/PostCard.astro';
-import { getPosts } from '../lib/posts';
+import LookRoundBooking from '../components/LookRoundBooking.astro';
+import { getLatestPosts, type PostSummary } from '../lib/posts';
 
 const page = {
   "title": "Ey-aye — Yorkshire-built AI for Yorkshire businesses",
@@ -14,9 +15,13 @@ const page = {
     ["og:type", "website"],
     ["og:image", "https://ey-aye.co.uk/assets/og.png"]
   ],
-  "jsonLd": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"ProfessionalService\",\n  \"name\": \"Ey-aye\",\n  \"description\": \"Applied AI for small businesses in Harrogate and North Yorkshire: a free look-round, a half-day with your own data, and fixed-price builds.\",\n  \"url\": \"https://ey-aye.co.uk/\",\n  \"email\": \"paul@ey-aye.co.uk\",\n  \"founder\": {\"@type\": \"Person\", \"name\": \"Paul Lofthouse\"},\n  \"parentOrganization\": {\"@type\": \"Organization\", \"name\": \"Loftsoft\"},\n  \"areaServed\": [\"Harrogate\", \"Knaresborough\", \"Ripon\", \"Wetherby\", \"North Yorkshire\"],\n  \"address\": {\"@type\": \"PostalAddress\", \"addressLocality\": \"Harrogate\", \"addressRegion\": \"North Yorkshire\", \"addressCountry\": \"GB\"}\n}"
+  "jsonLd": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"ProfessionalService\",\n  \"@id\": \"https://www.ey-aye.co.uk/#business\",\n  \"name\": \"Ey-aye\",\n  \"alternateName\": \"Ey-aye Yorkshire-built AI\",\n  \"description\": \"Applied AI consultancy for small businesses in Harrogate and North Yorkshire: a free look-round, a half-day with your own data, and fixed-price builds.\",\n  \"url\": \"https://www.ey-aye.co.uk/\",\n  \"email\": \"paul@ey-aye.co.uk\",\n  \"logo\": \"https://www.ey-aye.co.uk/assets/logo.png\",\n  \"image\": \"https://www.ey-aye.co.uk/assets/og.png\",\n  \"sameAs\": [\n    \"https://www.facebook.com/eyayeuk\",\n    \"https://www.instagram.com/eyayeuk\"\n  ],\n  \"founder\": {\n    \"@type\": \"Person\",\n    \"name\": \"Paul Lofthouse\"\n  },\n  \"parentOrganization\": {\n    \"@type\": \"Organization\",\n    \"name\": \"Loftsoft\"\n  },\n  \"areaServed\": [\n    {\n      \"@type\": \"City\",\n      \"name\": \"Harrogate\"\n    },\n    {\n      \"@type\": \"City\",\n      \"name\": \"Knaresborough\"\n    },\n    {\n      \"@type\": \"City\",\n      \"name\": \"Ripon\"\n    },\n    {\n      \"@type\": \"City\",\n      \"name\": \"Wetherby\"\n    },\n    {\n      \"@type\": \"AdministrativeArea\",\n      \"name\": \"North Yorkshire\"\n    }\n  ],\n  \"address\": {\n    \"@type\": \"PostalAddress\",\n    \"addressLocality\": \"Harrogate\",\n    \"addressRegion\": \"North Yorkshire\",\n    \"addressCountry\": \"GB\"\n  },\n  \"knowsAbout\": [\n    \"Applied AI\",\n    \"AI consulting\",\n    \"Business automation\",\n    \"AI for small businesses\"\n  ],\n  \"hasOfferCatalog\": {\n    \"@type\": \"OfferCatalog\",\n    \"name\": \"AI services\",\n    \"itemListElement\": [\n      {\n        \"@type\": \"Offer\",\n        \"url\": \"https://www.ey-aye.co.uk/look-round\",\n        \"itemOffered\": {\n          \"@type\": \"Service\",\n          \"name\": \"The look-round\",\n          \"description\": \"A free visit to see where AI fits your business and where it doesn't.\"\n        }\n      },\n      {\n        \"@type\": \"Offer\",\n        \"url\": \"https://www.ey-aye.co.uk/half-day\",\n        \"itemOffered\": {\n          \"@type\": \"Service\",\n          \"name\": \"The half-day\",\n          \"description\": \"A half-day working with your own data to show what AI can and can't do for you.\"\n        }\n      },\n      {\n        \"@type\": \"Offer\",\n        \"url\": \"https://www.ey-aye.co.uk/build\",\n        \"itemOffered\": {\n          \"@type\": \"Service\",\n          \"name\": \"The build\",\n          \"description\": \"Fixed-price AI tools built around how your business already works.\"\n        }\n      },\n      {\n        \"@type\": \"Offer\",\n        \"url\": \"https://www.ey-aye.co.uk/fed-and-watered\",\n        \"itemOffered\": {\n          \"@type\": \"Service\",\n          \"name\": \"Fed and watered\",\n          \"description\": \"Ongoing care and upkeep for the AI tools we've built.\"\n        }\n      },\n      {\n        \"@type\": \"Offer\",\n        \"url\": \"https://www.ey-aye.co.uk/ai-lead\",\n        \"itemOffered\": {\n          \"@type\": \"Service\",\n          \"name\": \"Fractional AI lead\",\n          \"description\": \"A senior AI lead a few days a month, without the full-time salary.\"\n        }\n      }\n    ]\n  }\n}"
 };
-const latest = (await getPosts()).slice(0, 3);
+// The three newest posts, from Wix Blog. If the read fails the section is left out.
+let latest: PostSummary[] = [];
+try {
+  latest = await getLatestPosts(3);
+} catch {}
 ---
 <Base {...page}>
 
@@ -31,9 +36,9 @@ const latest = (await getPosts()).slice(0, 3);
     </div>
     <p class="small">Clinics, trades, shops, workshops, small manufacturers and professional services. Harrogate, Knaresborough, Ripon, Wetherby and anywhere within an hour's drive.</p>
   </div>
-  <div class="photo hero-photo">
-    <!-- Replace with: <img src="/assets/paul-front-desk.jpg" alt="Paul at a client's front desk"> -->
-    [Photo: Paul at a client's front desk, laptop open, looking at the camera.]
+  <div class="photo hero-photo" style="aspect-ratio: 1 / 1;">
+    <!-- Temporary AI-made ident, to be swapped for a real photo. -->
+    <img src="/assets/paul-valley-gardens.jpg" width="1200" height="1200" alt="Paul in Harrogate's Valley Gardens, holding up a laptop showing the Ey-aye logo">
   </div>
 </section>
 </div>
@@ -71,37 +76,37 @@ const latest = (await getPosts()).slice(0, 3);
 <section class="wrap offers" id="what">
   <div class="offers-intro">
     <h2>What we do</h2>
-    <p class="lead">Four things, in this order. Most people stop after the second one, and that's fine. <a href="/how-we-work/">How it all fits together →</a></p>
+    <p class="lead">Four things, in this order. Most people stop after the second one, and that's fine. <a href="/how-we-work">How it all fits together →</a></p>
   </div>
   <div class="offer-grid" id="prices">
     <article class="offer">
       <div class="num">01</div>
-      <h3><a href="/look-round/" class="offer-link">The look-round</a></h3>
+      <h3><a href="/look-round" class="offer-link">The look-round</a></h3>
       <div class="price">Free</div>
       <p>An hour at your place. We watch how the work actually flows, ask daft questions, and say where AI would save real time and where it would just be a toy. You get a one-page aye/nay list. No pitch.</p>
-      <a href="/look-round/" class="more">About the look-round →</a>
+      <a href="/look-round" class="more">About the look-round →</a>
     </article>
     <article class="offer featured">
       <div class="num">02 · Most people start here</div>
-      <h3><a href="/half-day/" class="offer-link">The half-day</a></h3>
+      <h3><a href="/half-day" class="offer-link">The half-day</a></h3>
       <div class="price">£350</div>
       <p>Four hours at your place with Claude or ChatGPT and your own data: last month's bookings, the quotes you sent, the spreadsheet you dread. By the end you've built a dashboard or a report yourself, you know what to ask for, and you know what must never go into a public AI: where your data lives, what gets trained on, how to keep customer lists and your own IP out of it. No new subscription, no jargon, and you keep every prompt we write together.</p>
-      <a href="/half-day/" class="more">About the half-day →</a>
+      <a href="/half-day" class="more">About the half-day →</a>
     </article>
     <article class="offer">
       <div class="num">03</div>
-      <h3><a href="/build/" class="offer-link">The build</a></h3>
+      <h3><a href="/build" class="offer-link">The build</a></h3>
       <div class="price">From £2,500</div>
       <p>One job, fixed price, four weeks. We take the biggest aye from the look-round and build it into the tools you already use: Wix, Shopify, Xero, QuickBooks, your booking system. You see it working every week, not at the end. You own it.</p>
       <p class="small">Already know what you need? For larger businesses opening their own software and systems to AI, we build bespoke MCP servers and the governance around them. <a href="#book">Get in touch</a>.</p>
-      <a href="/build/" class="more">About the build →</a>
+      <a href="/build" class="more">About the build →</a>
     </article>
     <article class="offer">
       <div class="num">04</div>
-      <h3><a href="/fed-and-watered/" class="offer-link">Fed and watered</a></h3>
+      <h3><a href="/fed-and-watered" class="offer-link">Fed and watered</a></h3>
       <div class="price">From £150 a month</div>
       <p>Keeping what we built running. Updates when your software changes, a check-in each month, and a real person on the end of the phone when something looks odd. Cancel whenever. Nothing breaks if you do.</p>
-      <a href="/fed-and-watered/" class="more">About fed and watered →</a>
+      <a href="/fed-and-watered" class="more">About fed and watered →</a>
     </article>
   </div>
 </section>
@@ -124,7 +129,7 @@ const latest = (await getPosts()).slice(0, 3);
         <span class="chip dark">The morning brief</span><span class="chip dark">The quote that writes itself</span><span class="chip dark">The Friday chase</span>
       </div>
     </div>
-    <p class="small">Nothing leaves your systems to be trained on. The AI reads what it's allowed to and no more, and every answer shows where it got it from. That's one of nine things on the <a href="/capabilities/">full list of what we can build</a>.</p>
+    <p class="small">Nothing leaves your systems to be trained on. The AI reads what it's allowed to and no more, and every answer shows where it got it from. That's one of nine things on the <a href="/capabilities">full list of what we can build</a>.</p>
   </div>
 </section>
 
@@ -134,20 +139,20 @@ const latest = (await getPosts()).slice(0, 3);
       <div class="kicker">Bodyworks by Corey, Harrogate · Corey's clinic, our back end · the first build</div>
       <h2>Every morning, a one-page brief on who's walking in today.</h2>
       <p>New or returning, last seen, what they booked, what they said on the intake form, where their package is up to. Read over the first brew. No typing, no digging through Wix. We launched the brand and built the booking system, so this was the obvious first job.</p>
-      <a href="/work/#bodyworks">Read how it was built →</a>
+      <a href="/work#bodyworks">Read how it was built →</a>
     </div>
-    <div class="photo case-photo">[Screenshot of the morning brief, or a photo of it on the front-desk screen]</div>
+    <div class="photo case-photo"><img src="/assets/work/bodyworks-brief.jpg" width="1600" height="1200" alt="The Bodyworks morning brief on a phone: the 12:30 appointment, paid on package, waiver signed, two treatment flags and visit history, with the client's name and notes blurred" loading="lazy"></div>
   </div>
 </section>
 
 <section class="white about" id="about">
   <div class="wrap">
-    <div class="photo about-photo">[Photo: Paul in the workshop or beside the van. Not a headshot.]</div>
     <div class="about-copy">
-      <h2>Engineer by trade. Business builder by habit.</h2>
-      <p>Ey-aye is Paul Lofthouse. I've launched and run brands of my own. Bodyworks by Corey is the massage and lymphatic drainage practice in Harrogate that Corey founded: she's the therapist, and I launched the brand and run the bookings, the marketing and everything behind the front desk. Her name for the job is "back-end boy". Purple Helmet, the motorsport apparel brand, is mine end to end: brand, store, community, back end.</p>
-      <p>Underneath that I'm a software architect, thirty years in: engine control units, dynamometers, race-car data systems, and lately the software that lets AI talk to all of it. I've built with these models from the inside, not just typed into them, so I know what they're good at and where they bluff. My day job is with an automotive software company whose tools sit inside major car makers' engineering teams, and the biggest AI product I've shipped is theirs: an assistant that lets engineers ask their calibration platform questions in plain English. The same idea runs my own race-data system, which you can see.</p>
-      <p>So when I say something's worth doing, it's because I've had to make it pay in a business I own, not because it looked good in a slide deck. And if it's worth building, I build it myself.</p>
+      <h2>Software engineer for life. Business builder by habit.</h2>
+      <p>Ey-aye is Paul Lofthouse. I've been writing software for thirty years, from before I studied software engineering at Nottingham, and I've lived on the bleeding edge of it ever since. Race-car data systems, dynamometers and embedded vehicle electronics, yes, but also huge web architectures, plant-wide SCADA systems, and native apps on Windows, Linux and mobile. If it's software engineering or architecture, the odds are I've built it, usually more than once.</p>
+      <p>Lately that's meant building with AI from the inside, not just typing into it, so I know what these models are good at and where they bluff. My day job is with an automotive software company whose tools sit inside major car makers' engineering teams, and the biggest AI product I've built is theirs: an assistant that lets engineers ask their calibration platform questions in plain English. The same idea runs my own race-data system, which you can see.</p>
+      <p>I've also launched and run brands of my own. Bodyworks by Corey is the massage and lymphatic drainage practice in Harrogate that Corey founded: she's the therapist, and I launched the brand and run the bookings, the marketing and everything behind the front desk. Her name for the job is "back-end boy". Purple Helmet, the motorsport apparel brand, is mine end to end: brand, store, community, back end.</p>
+      <p>Software and motorsport are what I live, sleep and breathe. So when I say something's worth doing, it's because I've had to make it pay in a business I own, not because it looked good in a slide deck. And if it's worth building, I build it myself.</p>
       <div class="about-meta">
         <span>Based in Harrogate</span>
         <span>Back end at <a href="https://bodyworksbycorey.co.uk">Bodyworks by Corey</a> · Founded <a href="https://purple-helmet.com">Purple Helmet</a></span>
@@ -157,28 +162,29 @@ const latest = (await getPosts()).slice(0, 3);
   </div>
 </section>
 
+{latest.length > 0 && (
 <section class="wrap blog" id="blog">
   <div class="blog-head">
     <h2>Straight answers</h2>
-    <a href="/blog/">All posts →</a>
+    <a href="/blog">All posts →</a>
   </div>
   <div class="post-grid">
     {latest.map((post) => <PostCard post={post} summary={false} />)}
   </div>
 </section>
+)}
 
 <section class="dark book" id="book">
   <div class="wrap">
     <div class="book-copy">
       <h2>Book a look-round</h2>
-      <p>Pick an hour and we'll come to you. If you'd rather talk first, the form reaches a person, not a bot.</p>
-      <div class="booking-widget">
-        <!-- Cal.com embed. Replace YOUR-HANDLE/look-round and remove the placeholder text. -->
-        <!-- <iframe src="https://cal.com/YOUR-HANDLE/look-round?embed=true" style="width:100%;height:100%;border:0" title="Book a look-round"></iframe> -->
-        [Booking calendar goes here]
-      </div>
+      <p>Pick an hour and we'll come to you. It's free.</p>
+      <LookRoundBooking />
     </div>
-    <form class="form" action="/api/enquiry" method="POST" aria-label="Contact form">
+    <div class="talk-first">
+      <h3 id="talk-first">Just a natter?</h3>
+      <p>Got a question, or not ready to book yet? Drop us a line. It reaches a person, not a bot.</p>
+    <form class="form" action="/api/enquiry" method="POST" aria-labelledby="talk-first">
       <input type="hidden" name="landing" value="/">
       <input type="checkbox" name="botcheck" class="honey" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label>Your name<input type="text" name="name" required></label>
@@ -198,7 +204,14 @@ const latest = (await getPosts()).slice(0, 3);
       </select></label>
       <button type="submit" class="btn btn-rapeseed">Send it</button>
     </form>
+    </div>
   </div>
 </section>
+
+<style>
+  .talk-first { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  .talk-first > p { color: var(--mist); }
+  .talk-first .form { flex: none; }
+</style>
 
 </Base>
