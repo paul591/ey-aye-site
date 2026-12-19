@@ -1,0 +1,866 @@
+---
+// The free AI check. Two halves on one page, like Nomada's scan but for a local business:
+//   1. Does AI recommend you? We ask the AI tools five things a local customer would ask, and show
+//      which ones name the business (and who they name instead). Plus six checks on the website.
+//   2. Are you ready to use AI? Twelve statements from the guide's readiness check, answered while
+//      the AI tools are thinking, so the wait does something useful.
+// One combined result at the end, pointing at the matching next step, with "send me the write-up"
+// for the lead. The server side is in src/pages/api/ai-check/ and src/lib/aicheck/; setup in the README.
+import Base from '../../layouts/Base.astro';
+
+const page = {
+  "title": "Free AI check: does AI recommend your business? — Ey-aye",
+  "description": "Ask ChatGPT for a plumber in Harrogate and see who it names. A free two-minute check for Yorkshire businesses: do the AI tools recommend you, can they read your site, and are you ready to use AI yourself?",
+  "path": "/ai-check",
+  "og": [
+    ["og:title", "Free AI check: does AI recommend your business? — Ey-aye"],
+    ["og:description", "A free two-minute check for Yorkshire businesses: do the AI tools recommend you, can they read your site, and are you ready to use AI yourself?"],
+    ["og:url", "https://ey-aye.co.uk/ai-check/"],
+    ["og:type", "website"]
+  ]
+};
+---
+<Base {...page}>
+<section class="wrap check-hero" id="start">
+  <div class="check-intro">
+    <div class="kicker teal">Free AI check</div>
+    <h1>Does AI recommend you<span class="stop">?</span></h1>
+    <p class="lead">More and more people ask ChatGPT who to call, instead of scrolling through Google. Put your business in and we’ll ask the AI tools what a local customer would ask, and show you who they send people to.</p>
+    <ul class="check-points">
+      <li><b>Five questions</b> a customer in your town might ask, put to the main AI tools.</li>
+      <li><b>Six checks</b> on whether those tools can read your website.</li>
+      <li><b>Twelve quick ones</b> for you while they think: is AI worth using in your business?</li>
+    </ul>
+  </div>
+
+  <form class="check-form" id="check-form" action="/api/ai-check/start" method="POST" novalidate>
+    <input type="hidden" name="landing" value="/ai-check">
+    <input type="checkbox" name="botcheck" class="honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label>Business name<input name="name" autocomplete="organization" required maxlength="80" placeholder="e.g. Nidd Valley Joinery"></label>
+    <div class="row">
+      <label>Town<input name="town" required maxlength="50" placeholder="e.g. Knaresborough"></label>
+      <label>What you do<input name="trade" required maxlength="50" placeholder="e.g. joiner"></label>
+    </div>
+    <label><span>Website <span class="opt">(if you have one)</span></span><input name="website" inputmode="url" autocomplete="url" maxlength="200" placeholder="e.g. niddvalleyjoinery.co.uk"></label>
+    <button type="submit" class="btn btn-rapeseed">Run my free check</button>
+    <p class="form-error" id="form-error" role="alert" hidden></p>
+    <div class="small">About two minutes. No email needed to see your results. <a href="#" id="just-questions">No website? Just do the twelve questions.</a></div>
+  </form>
+</section>
+
+<section class="wrap check-sample" id="sample">
+  <div class="sample-card" aria-label="An example result">
+    <div class="sample-head">
+      <span class="kicker flag">What you’ll see</span>
+      <span class="q">“Can you recommend a joiner in Knaresborough?”</span>
+    </div>
+    <ul class="sample-rows">
+      <li><span>ChatGPT</span><span class="chip-v v-recommended">Recommends you</span></li>
+      <li><span>Gemini</span><span class="chip-v v-not-yet">Not yet</span></li>
+      <li><span>Claude</span><span class="chip-v v-cited">Links to you</span></li>
+      <li><span>Perplexity</span><span class="chip-v v-not-yet">Not yet</span></li>
+    </ul>
+    <div class="sample-instead"><b>Named instead:</b> Bilton Joinery, Wharfe Carpentry</div>
+    <div class="small">An example. These businesses are made up.</div>
+  </div>
+  <div class="sample-copy">
+    <h2>Why it matters</h2>
+    <p>When someone asks an AI tool for a recommendation, they don’t get ten blue links. They get two or three names. If yours isn’t one of them, that customer never sees you.</p>
+    <p>The good news is that most of what decides it is in your hands: what your website says, whether the AI tools are allowed to read it, and whether the rest of the web agrees you exist.</p>
+    <div class="card-verdict"><b class="aye">Aye</b><span>Worth two minutes to see where you stand.</span></div>
+    <div class="card-verdict"><b class="nay">Nay</b><span>A sales call you didn’t ask for. No email needed, and the result is yours either way.</span></div>
+  </div>
+</section>
+
+<!-- While it runs: the grid fills in, and the questions keep them company. -->
+<section class="wrap check-run" id="run" hidden>
+  <div class="run-head">
+    <div class="kicker teal" id="run-kicker">Asking the AI tools</div>
+    <h2 id="run-title">Your AI check</h2>
+    <p class="small" id="run-status">Each tool searches the web like its app does, from your town. This takes a minute or two.</p>
+  </div>
+  <div class="run-grid-wrap" id="scan-block">
+    <table class="run-grid" id="grid"></table>
+    <div class="answer-panel" id="answer" hidden></div>
+  </div>
+
+  <div class="quiz" id="quiz" hidden>
+    <div class="quiz-top">
+      <div>
+        <div class="kicker teal" id="quiz-kicker">While they think</div>
+        <h3 id="quiz-title">Is AI worth using in your business?</h3>
+      </div>
+      <div class="quiz-count" id="quiz-count"></div>
+    </div>
+    <div class="quiz-bar"><span id="quiz-bar"></span></div>
+    <p class="quiz-area" id="quiz-area"></p>
+    <p class="quiz-text" id="quiz-text"></p>
+    <div class="quiz-scale" id="quiz-scale" role="group" aria-label="How true is this for your business?"></div>
+    <div class="quiz-foot">
+      <button type="button" class="btn-link" id="quiz-back">Back</button>
+      <span class="small">Score what really happens on a busy Tuesday, not what’s meant to happen.</span>
+      <button type="button" class="btn-link" id="quiz-skip">Skip these</button>
+    </div>
+  </div>
+  <div class="ready-bar" id="ready-bar" hidden>
+    <span id="ready-text">Your AI results are in.</span>
+    <button type="button" class="btn btn-teal btn-sm" id="ready-show">See my results</button>
+  </div>
+</section>
+
+<section class="wrap check-report" id="report" hidden>
+  <div class="report-head">
+    <div class="kicker teal">Your AI check</div>
+    <h2 id="r-title"></h2>
+    <p class="small" id="r-date"></p>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="r-section" id="r-visibility">
+    <h3>1. Does AI recommend you?</h3>
+    <p class="r-lead" id="r-vis-lead"></p>
+    <div class="run-grid-wrap"><table class="run-grid" id="r-grid"></table><div class="answer-panel" id="r-answer" hidden></div></div>
+    <div id="r-instead"></div>
+    <p class="small">AI answers change from day to day and from person to person. This is what each tool said today, asked from your town with its web search on. It’s a snapshot, not a ranking. Click any result to read the answer.</p>
+  </div>
+
+  <div class="r-section" id="r-site">
+    <h3>2. Can AI read your website?</h3>
+    <ul class="site-list" id="r-site-list"></ul>
+  </div>
+
+  <div class="r-section" id="r-ready">
+    <h3>3. Are you ready to use AI?</h3>
+    <div class="ready-grid">
+      <div class="ready-score">
+        <div class="big" id="r-score"></div>
+        <div class="band" id="r-band"></div>
+        <p id="r-band-text"></p>
+        <p class="note" id="r-band-note"></p>
+      </div>
+      <ul class="area-bars" id="r-areas"></ul>
+    </div>
+    <div class="first30" id="r-first30"></div>
+    <p class="small">Twelve of the twenty statements from the readiness check in our <a href="/guide">free guide</a>, scored the same way. A practical self-check, not a certified benchmark.</p>
+  </div>
+
+  <div class="r-next">
+    <div class="r-next-copy">
+      <div class="kicker">What next</div>
+      <h3 id="r-next-title">Bring this to a free look-round</h3>
+      <p id="r-next-text">An hour at your place, watching how the work actually flows. Within two days you get one page: the ayes worth doing and the nays, with the reason.</p>
+      <div class="hero-actions">
+        <a href="/#book" class="btn btn-rapeseed">Book a free look-round</a>
+        <a href="/look-round" class="btn btn-outline on-teal" id="r-next-link">What happens</a>
+      </div>
+    </div>
+    <form class="form send-form" id="send-form" novalidate>
+      <h4>Send me the full write-up</h4>
+      <p class="small">Paul will email you this result with a few lines on what he’d fix first. A person, not a sequence.</p>
+      <input type="checkbox" name="botcheck" class="honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label>Your name<input type="text" name="name" autocomplete="name" required></label>
+      <label>Email<input type="email" name="email" autocomplete="email" required></label>
+      <label class="tick"><input type="checkbox" name="emails" value="yes"><span>Put me on the list too: the odd email with plain AI tips for local businesses.</span></label>
+      <button type="submit" class="btn btn-teal">Send it</button>
+      <p class="form-error" id="send-error" role="alert" hidden></p>
+      <div class="small">See the <a href="/privacy">privacy policy</a>.</div>
+    </form>
+    <div class="send-done" id="send-done" hidden>
+      <h4>Sent. Ta.</h4>
+      <p>Paul will email you the write-up himself. If it’s useful, bring it to a look-round.</p>
+    </div>
+  </div>
+  <div class="report-foot">
+    <button type="button" class="btn btn-outline btn-sm" id="print">Print or save as PDF</button>
+    <a href="/ai-check" class="btn-link">Run another check</a>
+  </div>
+</section>
+</Base>
+
+<script>
+  import { AREAS, QUESTIONS, SCALE, score, type Readiness } from '../../lib/aicheck/readiness';
+
+  type Verdict = 'recommended' | 'cited' | 'not-yet' | 'knows-you' | 'unsure' | 'error' | 'asking';
+  interface Result { engine: string; index: number; verdict: Verdict; others: string[]; answer: string; sources: string[]; error?: string }
+  interface SiteCheck { id: string; ok: boolean; title: string; detail: string }
+  interface Start {
+    token: string;
+    engines: { id: string; label: string }[];
+    prompts: { text: string; kind: 'buyer' | 'brand' }[];
+    site: SiteCheck[] | null;
+  }
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  /** Builds an element; strings become text, never HTML, so nothing an AI says can inject markup. */
+  function h(tag: string, attrs: Record<string, string> = {}, ...kids: (Node | string | null | undefined)[]): HTMLElement {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    for (const k of kids) if (k != null) el.append(k);
+    return el;
+  }
+
+  const LABEL: Record<Verdict, string> = {
+    recommended: 'Recommends you',
+    cited: 'Links to you',
+    'not-yet': 'Not yet',
+    'knows-you': 'Knows you',
+    unsure: 'Not sure',
+    error: 'No answer',
+    asking: 'Asking…',
+  };
+
+  const state = {
+    business: { name: '', town: '', trade: '', website: '' },
+    start: null as Start | null,
+    results: new Map<string, Result>(),
+    pending: 0,
+    scanning: false,
+    scanDone: false,
+    answers: [] as number[],
+    q: 0,
+    quizDone: false,
+    quizSkipped: false,
+    readiness: null as Readiness | null,
+    tracking: '',
+  };
+
+  const key = (engine: string, index: number) => `${engine}:${index}`;
+
+  // ---------- Start ----------
+
+  const form = $<HTMLFormElement>('check-form');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = new FormData(form);
+    const err = $('form-error');
+    err.hidden = true;
+    const get = (k: string) => String(data.get(k) ?? '').trim();
+    state.business = { name: get('name'), town: get('town'), trade: get('trade'), website: get('website') };
+    if (!state.business.name || !state.business.town || !state.business.trade) {
+      err.textContent = 'We need your business name, your town and what you do.';
+      err.hidden = false;
+      return;
+    }
+    const tags = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].map((k) => [k.slice(4), get(k)]).filter(([, v]) => v);
+    state.tracking = tags.map(([k, v]) => `${k}=${v}`).join(' · ');
+    const button = form.querySelector('button') as HTMLButtonElement;
+    button.disabled = true;
+    button.textContent = 'Starting…';
+    try {
+      const res = await fetch('/api/ai-check/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...state.business, botcheck: data.get('botcheck') ? '1' : '', landing: get('landing'), tracking: state.tracking }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Something went wrong. Try again in a minute.');
+      state.start = body as Start;
+      beginScan();
+    } catch (ex) {
+      err.textContent = ex instanceof Error ? ex.message : 'Something went wrong. Try again in a minute.';
+      err.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Run my free check';
+    }
+  });
+
+  $('just-questions').addEventListener('click', (e) => {
+    e.preventDefault();
+    state.business = { name: '', town: '', trade: '', website: '' };
+    state.scanDone = true;
+    showRun();
+    $('scan-block').hidden = true;
+    $('run-kicker').textContent = 'Twelve quick ones';
+    $('run-title').textContent = 'Is AI worth using in your business?';
+    $('run-status').textContent = 'Two minutes. Score what really happens, not what’s meant to happen.';
+    $('quiz-kicker').textContent = 'The readiness check';
+    startQuiz();
+  });
+
+  function showRun() {
+    $('start').hidden = true;
+    $('sample').hidden = true;
+    $('run').hidden = false;
+    $('report').hidden = true;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ---------- The scan ----------
+
+  function beginScan() {
+    const s = state.start!;
+    showRun();
+    $('run-title').textContent = `${state.business.name}, ${state.business.town}`;
+    for (const e of s.engines) for (let i = 0; i < s.prompts.length; i++) state.results.set(key(e.id, i), { engine: e.id, index: i, verdict: 'asking', others: [], answer: '', sources: [] });
+    drawGrid($('grid') as HTMLTableElement, $('answer'));
+    startQuiz();
+
+    // Ask row by row, a few at a time, so the first question fills in first.
+    const jobs: [string, number][] = [];
+    for (let i = 0; i < s.prompts.length; i++) for (const e of s.engines) jobs.push([e.id, i]);
+    state.pending = jobs.length;
+    state.scanning = true;
+    let next = 0;
+    const worker = async () => {
+      while (next < jobs.length) {
+        const [engine, index] = jobs[next++];
+        let r: Result;
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 70_000);
+          const res = await fetch('/api/ai-check/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: s.token, engine, index }),
+            signal: ctrl.signal,
+          });
+          clearTimeout(timer);
+          const body = await res.json().catch(() => null);
+          r = res.ok && body ? body : { engine, index, verdict: 'error', others: [], answer: '', sources: [], error: body?.error || 'Couldn’t ask just now' };
+        } catch {
+          r = { engine, index, verdict: 'error', others: [], answer: '', sources: [], error: 'Didn’t answer in time' };
+        }
+        state.results.set(key(engine, index), r);
+        state.pending -= 1;
+        drawGrid($('grid') as HTMLTableElement, $('answer'));
+        progress();
+      }
+    };
+    Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker)).then(() => {
+      state.scanning = false;
+      state.scanDone = true;
+      progress();
+      maybeFinish();
+    });
+  }
+
+  function progress() {
+    const s = state.start;
+    if (!s) return;
+    const total = s.engines.length * s.prompts.length;
+    const done = total - state.pending;
+    $('run-status').textContent = state.scanDone
+      ? 'All the answers are in.'
+      : `${done} of ${total} answers in. Each tool searches the web like its app does, from ${state.business.town}.`;
+    if (state.scanDone && !state.quizDone && !state.quizSkipped) {
+      const left = QUESTIONS.length - state.answers.filter(Boolean).length;
+      $('ready-text').textContent = `Your AI results are in. ${left} question${left === 1 ? '' : 's'} left, or see them now.`;
+      $('ready-bar').hidden = false;
+    }
+  }
+
+  function drawGrid(table: HTMLTableElement, panel: HTMLElement) {
+    const s = state.start!;
+    table.replaceChildren();
+    const head = h('tr', {}, h('th', { scope: 'col' }, 'What a customer asks'), ...s.engines.map((e) => h('th', { scope: 'col' }, e.label)));
+    table.append(h('thead', {}, head));
+    const body = h('tbody');
+    s.prompts.forEach((p, i) => {
+      const row = h('tr', {}, h('th', { scope: 'row' }, h('span', { class: 'pq' }, `“${p.text}”`), p.kind === 'brand' ? h('span', { class: 'pk' }, 'Asked about you by name') : null));
+      for (const e of s.engines) {
+        const r = state.results.get(key(e.id, i))!;
+        const label = r.verdict === 'error' ? r.error || LABEL.error : LABEL[r.verdict];
+        const chip = h('button', { type: 'button', class: `chip-v v-${r.verdict}`, 'aria-label': `${e.label}: ${label}` }, label);
+        if (r.verdict === 'asking' || r.verdict === 'error') chip.setAttribute('disabled', '');
+        chip.addEventListener('click', () => showAnswer(panel, e.label, p.text, r));
+        row.append(h('td', { 'data-label': e.label }, chip));
+      }
+      body.append(row);
+    });
+    table.append(body);
+  }
+
+  function showAnswer(panel: HTMLElement, engine: string, q: string, r: Result) {
+    panel.replaceChildren(
+      h('div', { class: 'ap-head' }, h('b', {}, `${engine} was asked: `), `“${q}”`, h('button', { type: 'button', class: 'btn-link ap-close' }, 'Close')),
+      h('div', { class: 'ap-text' }, r.answer || 'No answer text.'),
+      r.sources.length ? h('div', { class: 'ap-sources' }, h('b', {}, 'Sources it used: '), ...r.sources.slice(0, 6).flatMap((u, i) => [i ? ', ' : '', hostName(u)])) : null,
+    );
+    panel.hidden = false;
+    panel.querySelector('.ap-close')!.addEventListener('click', () => (panel.hidden = true));
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  const hostName = (u: string) => {
+    try {
+      return new URL(u).hostname.replace(/^www\./, '');
+    } catch {
+      return u;
+    }
+  };
+
+  // ---------- The questions ----------
+
+  function startQuiz() {
+    $('quiz').hidden = false;
+    state.q = 0;
+    drawQuestion();
+  }
+
+  function drawQuestion() {
+    const q = QUESTIONS[state.q];
+    const area = AREAS.find((a) => a.id === q.area)!;
+    $('quiz-count').textContent = `${state.q + 1} of ${QUESTIONS.length}`;
+    $('quiz-bar').style.width = `${(state.q / QUESTIONS.length) * 100}%`;
+    $('quiz-area').textContent = `${area.name}: ${area.ask}`;
+    $('quiz-text').textContent = q.text;
+    const scale = $('quiz-scale');
+    scale.replaceChildren(
+      ...SCALE.map((label, i) => {
+        const b = h('button', { type: 'button', class: `scale-btn${state.answers[state.q] === i + 1 ? ' on' : ''}`, 'aria-pressed': String(state.answers[state.q] === i + 1) }, h('b', {}, String(i + 1)), h('span', {}, label));
+        b.addEventListener('click', () => answer(i + 1));
+        return b;
+      }),
+    );
+    ($('quiz-back') as HTMLButtonElement).disabled = state.q === 0;
+  }
+
+  function answer(v: number) {
+    state.answers[state.q] = v;
+    if (state.q < QUESTIONS.length - 1) {
+      state.q += 1;
+      drawQuestion();
+      return;
+    }
+    state.quizDone = true;
+    state.readiness = score(state.answers);
+    $('quiz-bar').style.width = '100%';
+    $('quiz').hidden = true;
+    $('ready-bar').hidden = true;
+    if (!state.scanDone) {
+      $('run-kicker').textContent = 'Nearly there';
+      $('run-status').textContent = 'Thanks. Just waiting for the last few AI answers…';
+    }
+    maybeFinish();
+  }
+
+  $('quiz-back').addEventListener('click', () => {
+    if (state.q > 0) {
+      state.q -= 1;
+      drawQuestion();
+    }
+  });
+  $('quiz-skip').addEventListener('click', () => {
+    if (!state.start) return; // Questions only: nothing else to show.
+    state.quizSkipped = true;
+    $('quiz').hidden = true;
+    $('ready-bar').hidden = true;
+    maybeFinish();
+  });
+  $('ready-show').addEventListener('click', () => {
+    state.quizSkipped = true;
+    $('quiz').hidden = true;
+    $('ready-bar').hidden = true;
+    maybeFinish();
+  });
+
+  function maybeFinish() {
+    if (state.scanDone && (state.quizDone || state.quizSkipped)) showReport();
+  }
+
+  // ---------- The result ----------
+
+  function visibility() {
+    const s = state.start;
+    if (!s) return null;
+    const buyer = [...state.results.values()].filter((r) => s.prompts[r.index].kind === 'buyer' && r.verdict !== 'error');
+    const named = buyer.filter((r) => r.verdict === 'recommended').length;
+    const linked = buyer.filter((r) => r.verdict === 'cited').length;
+    const brand = [...state.results.values()].filter((r) => s.prompts[r.index].kind === 'brand' && r.verdict !== 'error');
+    const knows = brand.filter((r) => r.verdict === 'knows-you').length;
+    const instead = new Map<string, { name: string; n: number }>();
+    for (const r of buyer) for (const o of r.others) {
+      const k = o.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (!k) continue;
+      const cur = instead.get(k) ?? { name: o, n: 0 };
+      cur.n += 1;
+      instead.set(k, cur);
+    }
+    const verdict = buyer.length && named >= buyer.length / 2 ? 'Aye' : named > 0 || linked > 0 ? 'Sometimes' : 'Not yet';
+    return { asked: buyer.length, named, linked, knows, brandAsked: brand.length, verdict, instead: [...instead.values()].sort((a, b) => b.n - a.n).slice(0, 6) };
+  }
+
+  function tile(title: string, verdict: string, line: string, tone: 'aye' | 'mid' | 'nay' | 'off') {
+    return h('div', { class: `tile t-${tone}` }, h('div', { class: 'tile-q' }, title), h('div', { class: 'tile-v' }, verdict), h('div', { class: 'tile-l' }, line));
+  }
+
+  function showReport() {
+    $('run').hidden = true;
+    $('report').hidden = false;
+    const b = state.business;
+    $('r-title').textContent = b.name ? `${b.name}, ${b.town}` : 'Is AI worth using in your business?';
+    $('r-date').textContent = `Checked ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}${b.trade ? ` · ${b.trade}` : ''}`;
+
+    const vis = visibility();
+    const site = state.start?.site ?? null;
+    const r = state.readiness;
+    const tiles = $('tiles');
+    tiles.replaceChildren();
+
+    // 1. Visibility
+    if (vis && state.start) {
+      const labels = state.start.engines.map((e) => e.label);
+      const names = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}` : labels[0];
+      tiles.append(tile('Does AI recommend you?', vis.verdict, `Named in ${vis.named} of ${vis.asked} answers`, vis.verdict === 'Aye' ? 'aye' : vis.verdict === 'Sometimes' ? 'mid' : 'nay'));
+      $('r-vis-lead').textContent =
+        vis.verdict === 'Aye'
+          ? `Good news. When we asked ${names} for ${an(b.trade)} ${b.trade} in ${b.town}, they named you in ${vis.named} of ${vis.asked} answers.`
+          : vis.named > 0
+            ? `Sometimes. We asked ${names} for ${an(b.trade)} ${b.trade} in ${b.town}, and they named you in ${vis.named} of ${vis.asked} answers.${vis.linked ? ` ${vis.linked} more used your website without naming you.` : ''}`
+            : `Not yet. We asked ${names} for ${an(b.trade)} ${b.trade} in ${b.town}, and none of the ${vis.asked} answers named you.${vis.linked ? ` ${vis.linked} used your website as a source, so they can find you: they just didn’t pick you.` : ''}`;
+      if (vis.brandAsked) {
+        $('r-vis-lead').append(
+          ' ',
+          vis.knows === vis.brandAsked
+            ? 'Asked about you by name, every tool knew who you are.'
+            : vis.knows > 0
+              ? `Asked about you by name, ${vis.knows} of ${vis.brandAsked} knew who you are.`
+              : 'Asked about you by name, none of them could say much about you.',
+        );
+      }
+      drawGrid($('r-grid') as HTMLTableElement, $('r-answer'));
+      const instead = $('r-instead');
+      instead.replaceChildren();
+      if (vis.instead.length) {
+        instead.append(
+          h('div', { class: 'instead' }, h('b', {}, 'Who they named instead: '), vis.instead.map((x) => (x.n > 1 ? `${x.name} (${x.n} times)` : x.name)).join(', ')),
+        );
+      }
+      ($('r-visibility').querySelector('p.small') as HTMLElement).textContent = `AI answers change from day to day and from person to person. This is what each tool said today, asked from ${b.town} with its web search on. It’s a snapshot, not a ranking. Click any result to read the answer.`;
+      $('r-visibility').hidden = false;
+    } else {
+      $('r-visibility').hidden = true;
+    }
+
+    // 2. Website
+    const list = $('r-site-list');
+    list.replaceChildren();
+    if (site) {
+      const ok = site.filter((c) => c.ok).length;
+      const reached = !(site.length === 1 && site[0].id === 'reachable');
+      tiles.append(tile('Can AI read your site?', !reached ? 'Couldn’t open it' : ok >= site.length - 1 ? 'Aye' : ok >= 3 ? 'Nearly' : 'Not yet', reached ? `${ok} of ${site.length} checks passed` : 'Check the address', !reached ? 'nay' : ok >= site.length - 1 ? 'aye' : ok >= 3 ? 'mid' : 'nay'));
+      for (const c of site) list.append(h('li', { class: c.ok ? 'ok' : 'no' }, h('b', {}, c.ok ? 'Aye' : 'Nay'), h('div', {}, h('strong', {}, c.title), h('span', {}, c.detail))));
+      $('r-site').hidden = false;
+    } else if (state.start) {
+      tiles.append(tile('Can AI read your site?', 'No website', 'Add one to be found', 'off'));
+      list.append(h('li', { class: 'no' }, h('b', {}, 'Nay'), h('div', {}, h('strong', {}, 'No website given'), h('span', {}, 'The AI tools build their answers from what they can find on the web. Without a site of your own, they rely on directories and reviews, which you don’t control. Even a one-page site that says what you do and where helps.'))));
+      $('r-site').hidden = false;
+    } else {
+      $('r-site').hidden = true;
+    }
+
+    // 3. Readiness
+    if (r) {
+      tiles.append(tile('Ready to use AI?', r.band.verdict, `${r.total}/100: ${r.band.name}`, r.band.id === 'build' ? 'aye' : r.band.id === 'try' ? 'mid' : 'nay'));
+      $('r-score').textContent = `${r.total}`;
+      $('r-band').textContent = r.band.name;
+      $('r-band-text').textContent = r.band.text;
+      const lowest = AREAS.find((a) => a.id === r.lowest)!;
+      $('r-band-note').textContent = r.dropped
+        ? `Your total would put you one band higher, but ${lowest.name.toLowerCase()} scored under 10 out of 20. The areas don’t make up for each other, so we’ve dropped you a band.`
+        : '';
+      const bars = $('r-areas');
+      bars.replaceChildren(
+        ...AREAS.map((a) =>
+          h(
+            'li',
+            { class: `${a.id === r.lowest ? 'lowest ' : ''}${a.id === 'gate' ? 'gate' : ''}` },
+            h('span', { class: 'an' }, a.id === 'gate' ? `${a.name} (the gate)` : a.name),
+            h('span', { class: 'ab' }, h('i', { style: `width:${(r.areas[a.id] / 20) * 100}%` })),
+            h('span', { class: 'av' }, `${r.areas[a.id]}/20`),
+          ),
+        ),
+      );
+      const first = $('r-first30');
+      first.replaceChildren(
+        ...[
+        r.gateFailed
+          ? h('div', { class: 'card-verdict' }, h('b', { class: 'nay' }, 'First'), h('span', {}, h('strong', {}, 'Know what you want it for. '), 'You couldn’t yet name one job and how long it takes. No score makes up for that, and it’s the cheapest fix there is: ', AREAS.find((a) => a.id === 'gate')!.first30))
+          : null,
+        h('div', { class: 'card-verdict' }, h('b', { class: 'aye' }, '30 days'), h('span', {}, h('strong', {}, `Your lowest area is ${lowest.name.toLowerCase()}. `), lowest.first30)),
+        ].filter((x): x is HTMLElement => !!x),
+      );
+      $('r-ready').hidden = false;
+      // The next step follows the band, as in the guide.
+      const offer = r.gateFailed ? { name: 'The look-round', href: '/look-round', line: '' } : r.band.offer;
+      $('r-next-title').textContent = offer.name === 'The look-round' ? 'Bring this to a free look-round' : `Next step: ${offer.name.replace(/^The /, 'the ')}`;
+      $('r-next-text').textContent =
+        offer.name === 'The look-round'
+          ? 'An hour at your place, watching how the work actually flows. Within two days you get one page: the ayes worth doing and the nays, with the reason. Bring this result.'
+          : `${offer.line} Most people start with a free look-round first, and you can bring this result to it.`;
+      ($('r-next-link') as HTMLAnchorElement).href = offer.href;
+      ($('r-next-link') as HTMLAnchorElement).textContent = offer.name === 'The look-round' ? 'What happens' : `About ${offer.name.replace(/^The /, 'the ')}`;
+    } else {
+      $('r-ready').hidden = true;
+      tiles.append(
+        h(
+          'div',
+          { class: 'tile t-off' },
+          h('div', { class: 'tile-q' }, 'Ready to use AI?'),
+          h('div', { class: 'tile-v' }, 'Skipped'),
+          (() => {
+            const a = h('a', { href: '#' }, 'Answer the twelve questions');
+            a.addEventListener('click', (e) => {
+              e.preventDefault();
+              state.quizSkipped = false;
+              showRun();
+              $('scan-block').hidden = true;
+              $('run-kicker').textContent = 'Twelve quick ones';
+              $('run-status').textContent = 'Score what really happens, not what’s meant to happen.';
+              startQuiz();
+            });
+            return h('div', { class: 'tile-l' }, a);
+          })(),
+        ),
+      );
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function an(word: string) {
+    return /^[aeiou]/i.test(word) && !/^(uni|use|eu|one)/i.test(word) ? 'an' : 'a';
+  }
+
+  /** The whole result as plain text, for Paul's copy of it. */
+  function summary(): string {
+    const out: string[] = [];
+    const vis = visibility();
+    const s = state.start;
+    if (vis && s) {
+      out.push(`AI visibility: ${vis.verdict}. Named in ${vis.named} of ${vis.asked} answers, linked without naming in ${vis.linked}. Known by name: ${vis.knows} of ${vis.brandAsked}.`);
+      for (const e of s.engines) {
+        const rs = [...state.results.values()].filter((r) => r.engine === e.id);
+        out.push(`- ${e.label}: ${rs.map((r) => `${r.index + 1} ${LABEL[r.verdict]}`).join(', ')}`);
+      }
+      if (vis.instead.length) out.push(`Named instead: ${vis.instead.map((x) => `${x.name} (${x.n})`).join(', ')}`);
+    }
+    if (s?.site) out.push('', `Website: ${s.site.filter((c) => c.ok).length} of ${s.site.length} checks passed.`, ...s.site.map((c) => `- ${c.ok ? 'Aye' : 'Nay'}: ${c.title}`));
+    return out.join('\n');
+  }
+
+  const sendForm = $<HTMLFormElement>('send-form');
+  sendForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = new FormData(sendForm);
+    const err = $('send-error');
+    err.hidden = true;
+    const button = sendForm.querySelector('button') as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      const res = await fetch('/api/ai-check/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: data.get('name'),
+          email: data.get('email'),
+          emails: data.get('emails') === 'yes' ? 'yes' : 'no',
+          botcheck: data.get('botcheck') ? '1' : '',
+          business: state.business.name,
+          town: state.business.town,
+          trade: state.business.trade,
+          website: state.business.website,
+          summary: summary(),
+          answers: state.readiness ? state.answers : [],
+          landing: '/ai-check',
+          tracking: state.tracking,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'That didn’t send. Try again.');
+      sendForm.hidden = true;
+      $('send-done').hidden = false;
+    } catch (ex) {
+      err.textContent = ex instanceof Error ? ex.message : 'That didn’t send. Try again.';
+      err.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('print').addEventListener('click', () => window.print());
+</script>
+
+<!-- Global, because most of the result is built by the script, and Astro's scoped styles don't reach those elements.
+     Every class here is specific to this page. -->
+<style is:global>
+  /* Several blocks below set display, which would beat the hidden attribute. */
+  [hidden] { display: none !important; }
+  .check-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 48px; align-items: start; padding-top: 56px; padding-bottom: 40px; }
+  .check-intro { display: flex; flex-direction: column; gap: 18px; }
+  .check-intro h1 { font-size: clamp(42px, 6vw, 68px); }
+  .check-points { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 17px; }
+  .check-points li { padding-left: 26px; position: relative; }
+  .check-points li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 12px; height: 12px; border-radius: 3px; background: var(--rapeseed); }
+  .check-points b { font-weight: 600; }
+
+  .check-form { background: var(--white); border: 2px solid var(--teal); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+  .check-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 15px; }
+  .check-form .opt { font-weight: 400; color: var(--flag); }
+  .check-form input { width: 100%; min-width: 0; font: inherit; font-size: 17px; padding: 12px 14px; min-height: 48px; border: 1px solid var(--rule); border-radius: 8px; background: var(--stone); color: var(--coal); }
+  .check-form input:focus { outline: 2px solid var(--teal); outline-offset: 1px; background: var(--white); }
+  .check-form .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .check-form .btn { font-size: 17px; min-height: 52px; }
+  .check-form .btn:disabled { opacity: 0.6; cursor: wait; }
+  .check-form .small { font-size: 14px; color: var(--flag); }
+  .form-error { margin: 0; color: #A33A2B; font-weight: 600; font-size: 15px; }
+
+  .check-sample { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 48px; align-items: start; padding-bottom: 80px; }
+  .sample-card { background: var(--coal); color: var(--stone); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .sample-head { display: flex; flex-direction: column; gap: 8px; }
+  .sample-head .kicker { color: var(--mist); }
+  .sample-head .q { font-family: var(--font-display); font-size: 22px; line-height: 1.15; }
+  .sample-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .sample-rows li { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid rgba(243, 240, 234, 0.14); font-weight: 600; }
+  .sample-instead { font-size: 15px; color: var(--mist); }
+  .sample-instead b { color: var(--stone); font-weight: 600; }
+  .sample-card .small { color: var(--mist); font-size: 13px; }
+  .sample-copy { display: flex; flex-direction: column; gap: 14px; }
+  .sample-copy h2 { font-size: clamp(28px, 3.4vw, 38px); }
+
+  /* The verdict chips: one look everywhere, the example included. */
+  .chip-v { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 4px 12px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; border: 2px solid transparent; cursor: pointer; }
+  .chip-v:disabled { cursor: default; }
+  .v-recommended, .v-knows-you { background: var(--teal); color: var(--stone); }
+  .v-cited { background: transparent; border-color: var(--teal); color: var(--teal); }
+  .sample-card .v-cited { border-color: #5FB3AE; color: #8FD0CB; }
+  .v-not-yet { background: #E6E2DA; color: var(--coal); }
+  .v-unsure, .v-error { background: transparent; border-color: var(--rule); color: var(--flag); }
+  .v-asking { background: transparent; border: 2px dashed var(--rule); color: var(--flag); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.45; } }
+  @media (prefers-reduced-motion: reduce) { .v-asking { animation: none; } }
+
+  .check-run, .check-report { padding-top: 48px; padding-bottom: 80px; display: flex; flex-direction: column; gap: 28px; }
+  .run-head, .report-head { display: flex; flex-direction: column; gap: 8px; }
+  .run-head h2, .report-head h2 { font-size: clamp(32px, 4.6vw, 52px); }
+  .run-head .small, .report-head .small { color: var(--flag); font-size: 15px; }
+
+  .run-grid-wrap { background: var(--white); border: 1px solid var(--rule); border-radius: 16px; padding: 8px 20px; overflow-x: auto; }
+  .run-grid { width: 100%; border-collapse: collapse; }
+  .run-grid th, .run-grid td { padding: 14px 8px; border-top: 1px solid var(--rule); text-align: center; vertical-align: middle; }
+  .run-grid thead th { border-top: 0; font-size: 14px; font-weight: 600; color: var(--flag); }
+  .run-grid th[scope="row"], .run-grid thead th:first-child { text-align: left; }
+  .run-grid th[scope="row"] { font-weight: 500; font-size: 15px; max-width: 360px; }
+  .run-grid .pq { display: block; }
+  .run-grid .pk { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--teal); margin-top: 4px; }
+  @media (max-width: 760px) {
+    .run-grid thead { display: none; }
+    .run-grid tr { display: block; border-top: 1px solid var(--rule); padding: 12px 0; }
+    .run-grid tbody tr:first-child { border-top: 0; }
+    .run-grid th, .run-grid td { border: 0; padding: 4px 0; }
+    .run-grid th[scope="row"] { display: block; max-width: none; padding-bottom: 8px; }
+    .run-grid td { display: flex; justify-content: space-between; align-items: center; }
+    .run-grid td::before { content: attr(data-label); font-weight: 600; font-size: 15px; }
+  }
+
+  .answer-panel { border-top: 1px solid var(--rule); padding: 16px 0 12px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+  .answer-panel .ap-head { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+  .answer-panel .ap-close { margin-left: auto; }
+  .answer-panel .ap-text { white-space: pre-wrap; background: var(--stone); border-radius: 8px; padding: 14px 16px; max-height: 340px; overflow-y: auto; line-height: 1.5; }
+  .answer-panel .ap-sources { color: var(--flag); font-size: 14px; }
+
+  .quiz { background: var(--white); border: 2px solid var(--teal); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+  .quiz-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .quiz-top h3 { font-size: clamp(22px, 2.6vw, 28px); margin-top: 4px; }
+  .quiz-count { font-weight: 600; color: var(--flag); white-space: nowrap; }
+  .quiz-bar { height: 6px; background: var(--stone); border-radius: 3px; overflow: hidden; }
+  .quiz-bar span { display: block; height: 100%; width: 0; background: var(--rapeseed); transition: width 0.25s ease; }
+  .quiz-area { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: var(--teal); }
+  .quiz-text { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.4vw, 26px); line-height: 1.2; letter-spacing: -0.015em; min-height: 3.6em; }
+  .quiz-scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .scale-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; min-height: 72px; border: 2px solid var(--rule); border-radius: 10px; background: var(--stone); font: inherit; font-size: 14px; font-weight: 600; color: var(--coal); cursor: pointer; text-align: center; line-height: 1.2; }
+  .scale-btn b { font-family: var(--font-display); font-weight: 400; font-size: 22px; color: var(--teal); }
+  .scale-btn:hover, .scale-btn.on { border-color: var(--teal); background: var(--white); }
+  .scale-btn.on { box-shadow: inset 0 0 0 1px var(--teal); }
+  @media (max-width: 640px) {
+    .quiz-scale { grid-template-columns: 1fr; }
+    .scale-btn { flex-direction: row; justify-content: flex-start; min-height: 48px; padding: 10px 14px; gap: 12px; }
+  }
+  /* On a phone the grid is long, so the questions come first and the answers fill in below them. */
+  @media (max-width: 760px) {
+    .check-run .run-head { order: -2; }
+    .check-run .quiz { order: -1; }
+  }
+  .quiz-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .quiz-foot .small { color: var(--flag); font-size: 14px; flex: 1; text-align: center; }
+  .quiz-foot .btn-link:disabled { visibility: hidden; }
+
+  .ready-bar { position: sticky; bottom: 16px; background: var(--coal); color: var(--stone); border-radius: 12px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; font-weight: 600; }
+  .ready-bar .btn-teal { background: var(--rapeseed); color: var(--coal); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .tile { background: var(--white); border: 1px solid var(--rule); border-top: 6px solid var(--rule); border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; }
+  .tile-q { font-size: 14px; font-weight: 600; color: var(--flag); }
+  .tile-v { font-family: var(--font-display); font-size: 34px; line-height: 1; letter-spacing: -0.02em; }
+  .tile-l { font-size: 15px; }
+  .t-aye { border-top-color: var(--teal); } .t-aye .tile-v { color: var(--teal); }
+  .t-mid { border-top-color: var(--rapeseed); }
+  .t-nay { border-top-color: var(--flag); } .t-nay .tile-v { color: var(--flag); }
+  .t-off .tile-v { color: var(--mist); }
+
+  .r-section { display: flex; flex-direction: column; gap: 14px; }
+  .r-section h3 { font-size: clamp(24px, 3vw, 32px); }
+  .r-section > .small { color: var(--flag); font-size: 14px; }
+  .r-lead { font-size: 18px; max-width: 820px; margin: 0; }
+  .instead { background: var(--white); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 18px; font-size: 16px; }
+  .instead b { font-weight: 600; }
+
+  .site-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .site-list li { background: var(--white); border: 1px solid var(--rule); border-radius: 12px; padding: 16px 18px; display: flex; gap: 14px; align-items: baseline; font-size: 15px; }
+  .site-list li b { font-family: var(--font-display); font-weight: 400; font-size: 22px; line-height: 1; flex-shrink: 0; }
+  .site-list li.ok b { color: var(--teal); }
+  .site-list li.no b { color: var(--flag); }
+  .site-list li div { display: flex; flex-direction: column; gap: 4px; }
+  .site-list li strong { font-weight: 600; font-size: 16px; }
+
+  .ready-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 24px; background: var(--white); border: 1px solid var(--rule); border-radius: 16px; padding: 24px 28px; }
+  .ready-score { display: flex; flex-direction: column; gap: 8px; }
+  .ready-score .big { font-family: var(--font-display); font-size: 72px; line-height: 0.9; color: var(--teal); letter-spacing: -0.03em; }
+  .ready-score .big::after { content: "/100"; font-size: 24px; color: var(--flag); margin-left: 4px; }
+  .ready-score .band { font-family: var(--font-display); font-size: 24px; line-height: 1.1; }
+  .ready-score p { margin: 0; font-size: 16px; }
+  .ready-score .note { color: var(--flag); font-size: 14px; }
+  .ready-score .note:empty { display: none; }
+  .area-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+  .area-bars li { display: grid; grid-template-columns: 170px minmax(0, 1fr) 48px; gap: 12px; align-items: center; font-size: 15px; }
+  .area-bars .ab { height: 12px; background: var(--stone); border-radius: 6px; overflow: hidden; }
+  .area-bars .ab i { display: block; height: 100%; background: var(--teal); border-radius: 6px; }
+  .area-bars li.lowest .ab i { background: var(--rapeseed); }
+  .area-bars li.lowest .an { font-weight: 600; }
+  .area-bars li.gate { border-top: 1px dashed var(--rule); padding-top: 12px; }
+  .area-bars li.gate .ab i { background: var(--coal); }
+  .area-bars .av { text-align: right; font-weight: 600; color: var(--flag); }
+  .first30 { display: flex; flex-direction: column; gap: 12px; }
+  .first30 strong { font-weight: 600; }
+
+  .r-next { background: var(--teal); color: var(--stone); border-radius: 16px; padding: 32px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 32px; align-items: start; }
+  .r-next-copy { display: flex; flex-direction: column; gap: 14px; }
+  .r-next-copy h3 { font-size: clamp(26px, 3.2vw, 36px); }
+  .r-next-copy p { margin: 0; }
+  .r-next .kicker { color: var(--rapeseed); }
+  .r-next .on-teal { border-color: var(--stone); color: var(--stone); }
+  .r-next .on-teal:hover { background: var(--stone); color: var(--coal); }
+  .send-form, .send-done { background: var(--white); color: var(--coal); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+  .send-form h4, .send-done h4 { font-family: var(--font-display); font-weight: 400; font-size: 22px; margin: 0; }
+  .send-form .small, .send-done p { margin: 0; font-size: 14px; color: var(--flag); }
+  .send-form .btn { align-self: stretch; }
+  .form label.tick { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; line-height: 1.4; cursor: pointer; font-size: 14px; }
+  .form label.tick input { flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 1px 0 0; accent-color: var(--teal); }
+  .report-foot { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+
+  @media (max-width: 900px) {
+    .check-hero, .check-sample, .r-next, .ready-grid { grid-template-columns: 1fr; }
+    .check-hero { gap: 28px; padding-top: 32px; }
+    .area-bars li { grid-template-columns: 130px minmax(0, 1fr) 44px; }
+  }
+  @media (max-width: 480px) { .check-form .row { grid-template-columns: 1fr; } }
+
+  @media print {
+    .site-header, .site-footer, .send-form, .send-done, .report-foot, .r-next .hero-actions { display: none !important; }
+    .r-next { background: none; color: var(--coal); border: 2px solid var(--teal); }
+    .check-report { padding: 0; }
+    .tile, .r-section, .ready-grid { break-inside: avoid; }
+  }
+</style>
