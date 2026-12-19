@@ -58,6 +58,36 @@ A private portal per client, built on Wix's own apps so you run it from the Wix 
 
 Storage for files: private in the Media Manager under `client-documents/<memberId>/`; the CMS collections `ClientDocuments` (one row per file) and `ClientFolders` say whose they are and where they sit. Both are admin-only; the site reads them (and Inbox, Pipelines and Invoices) with elevated permissions and scopes everything to the signed-in member, or the client an admin picked. Uploads go from the browser straight to Wix and are only recorded if the file landed in that client's own Media folder. Code: `src/lib/clients.ts` (files, who's who), `src/lib/portal.ts` (Inbox, Pipelines, Invoices, account), `src/layouts/ClientArea.astro`, `src/components/ClientSpace.astro`, `src/pages/clients/`, `src/pages/api/clients/`. Tick **Hide from search engines** for the `/clients` pages in SEO Settings → Main Pages.
 
+## The free AI check (`/ai-check`)
+
+A two-minute check for local businesses, on the lines of Nomada Digital's free scan. A visitor types their business name, town, what they do and (optionally) their website, and gets one result page in three parts:
+
+1. **Does AI recommend you?** Five questions a local customer might ask (four "can you recommend a joiner in Knaresborough?" questions and one "what can you tell me about *their business*?"), put to each AI tool that has a key: ChatGPT, Gemini, Claude, Perplexity. Each tool searches the web as its app does, placed in their town. Each answer is marked **Recommends you**, **Links to you** (used their site but didn't name them), **Knows you** (the by-name question), or **Not yet**, and the page lists who the tools named instead. Plain rules in `src/lib/aicheck/prompts.ts` decide the marks: the AI only answers the questions, it never writes the verdicts.
+2. **Can AI read your website?** Six checks on their home page and robots.txt (`src/lib/aicheck/sitecheck.ts`).
+3. **Are you ready to use AI?** Twelve of the guide's twenty readiness statements (two per area, two from the gate), answered while the AI tools think, and scored by the guide's rules: same bands, the "any area under 10 drops a band" rule, the gate (`src/lib/aicheck/readiness.ts`). The next step on the page follows the band, as on page 24 of the guide.
+
+No email is needed to see the result. "Send me the full write-up" saves their name, email and the whole result to the **Enquiry** form (message starts "AI check"), like the guide, and the page says Paul will email them himself.
+
+**Setting it up.** Add these in **Dashboard → Developer Tools → Secrets Manager** (https://manage.wix.com/dashboard/e471bc0b-830d-4071-899b-2441d9760126/developer-tools/secrets-manager); a tool without a key is simply left out, so start with Claude alone if you like:
+
+| Secret | What |
+|---|---|
+| `AI_CHECK_SECRET` | Any long random string (16+ characters). Required: it signs each check so the ask route can't be used on its own. |
+| `ANTHROPIC_API_KEY` | Claude, from console.anthropic.com |
+| `OPENAI_API_KEY` | ChatGPT, from platform.openai.com |
+| `GEMINI_API_KEY` | Gemini, from aistudio.google.com |
+| `PERPLEXITY_API_KEY` | Perplexity, from perplexity.ai/settings/api |
+| `AI_CHECK_DAILY_LIMIT` | Optional. Checks a day for all visitors together (default 60). |
+| `AI_CHECK_CLAUDE_MODEL`, `AI_CHECK_OPENAI_MODEL`, `AI_CHECK_GEMINI_MODEL`, `AI_CHECK_PERPLEXITY_MODEL` | Optional. Defaults: `claude-opus-5-5`, `gpt-6.3-astra`, `gemini-3.8-flash`, `sonar`. |
+
+The site's Wix app needs the **Manage Secrets** permission to read them. Set a **monthly spend limit** on each AI account too: the in-code limits (4 checks an hour per visitor, the daily cap) are per copy of the site and approximate, and the spend limit is the real backstop.
+
+**Seeing every check, not just the ones who leave an email.** Create a CMS collection with the ID `AiChecks` (admin-only permissions) with text fields `checkId`, `business`, `town`, `trade`, `website`, `siteChecks`, `landingPage`, `tracking`. Each check adds a row. Without the collection the check still runs; it just isn't logged.
+
+**How it fits Wix's limits.** The page asks each tool each question in its own request (`/api/ai-check/ask`), four at a time, so no request comes near Wix's 60-second limit, and the grid fills in as answers arrive. `/api/ai-check/start` checks the input, applies the limits, runs the website checks and signs a 15-minute ticket naming the business and tools; `ask` refuses anything the ticket doesn't cover, and each question once.
+
+Code: `src/pages/ai-check/index.astro` (page and its script), `src/pages/api/ai-check/` (start, ask, send), `src/lib/aicheck/`. Set the page's title and description in SEO Settings after the first release (the wording is in the `page` block at the top of the file).
+
 ## Layout
 
 ```text
